@@ -51,9 +51,22 @@ it could have been called global_section_logger, and then we might call it a glo
 
 */
 
-// make this a module parameter later
 
-LOGGING :: true;
+/*
+
+program parameter: controls whether logging is enabled or disabled across
+the entire program. Set once in your main file's #import, and all other
+imports of this module will use that value.
+
+It's important to read the howto page about module parameters to understand the subtleties.
+
+To disable logging:  #import "tbx/section_logger"()(LOGGING=false);
+To enable (default):  #import "tbx/section_logger";
+
+only has to occur in the first jai file (most of the time you call this main.jai probably)
+
+*/
+#module_parameters()(LOGGING := true);
 
 slogger: Section_Logger(LOGGING);
 
