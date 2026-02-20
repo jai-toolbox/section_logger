@@ -19,12 +19,88 @@ By adhering to section logging, parsing becomes easy and you can also asses the 
 
 #load "parse.jai";
 
+
+/*
+
+global:
+
+so I made this a global instead of something in the context because the usual idea is that you just use this 
+for logging everything, the benefit is that you get to see the nested calls throughout the entire program.
+
+The context is for replacing values for sub-hierarchies of the program. This might actually be good so that
+a subsystem could replace it with their particular slogger, and then it can go to their own file or what not. 
+
+But for now since the only way that I see this currently being used as a global thing, we make it a global thing.
+
+Also globals are not bad. There is a cost analysis per situation, to determine if they are bad. Also things like 
+loggers whose state is almost completely managed by themselves (and nothing you do ever relies on their state)
+are very fine to be global.
+
+Globals can be bad when everything touches the globals state and everything depends on the global state and then
+you have to go and figure why this value is like this. But since that's not happening here, we do not care.
+
+naming:
+
+we could have called this section_logger, but let's make it shorter, and more memorable
+also your a programmer and you work hard (you slog) so here's your friend the slogger to help you.
+
+also if we called this a section_logger, it might interfere if for some reason you made a variable called
+section_logger, which would probably the most likely name to give a variable of this type, so let's make it unique.
+
+it could have been called global_section_logger, and then we might call it a glogger, but then is this a regular logger or a section logger?
+
+*/
+
+// make this a module parameter later
+
+LOGGING :: true;
+
+slogger: Section_Logger(LOGGING);
+
+// slog faster than ever before
+
+// shouldn't macros be capitalized so that we know it's doing more than just what you see?
+// probably yes, but by the time you're reading this you understand that any logging based thing
+// being a macro is worthwhile so we can cull it away completely if we want to.
+// so now you know all slogs are macros and so they may do macro things. 
+
+slog :: (fmt: string, args: ..Any) #expand {
+    log(*slogger, fmt, ..args);
+}
+
+
+/*
+
+the moment you see slog, you already know we're in the context of 
+doing slogger things, so it's fine to not say start_section 
+plus we want these to be shorter and faster so you can move on to more important things.
+
+*/
+
+slog_start :: (fmt: string, args: ..Any) #expand {
+    start_section(*slogger, fmt, ..args);
+}
+
+slog_end :: (fmt: string, args: ..Any) #expand {
+    end_section(*slogger, fmt, ..args);
+}
+
+slog_scoped :: (fmt: string, args: ..Any) #expand {
+    #if LOGGING {
+        section_name_captured := tprint(fmt, ..args);
+        start_section(*slogger, "%", section_name_captured);
+        `defer end_section(*slogger, "%", section_name_captured);
+    }
+}
+
 Section_Logger :: struct (ENABLED: bool = true) { // compile time 
-    depth: int;
-    file: *File;          // null means stdout
+    depth: int = 0;
+    file: *File = null;          // null means stdout
     buffer: String_Builder;
 }
 
+// this is probably no longer necessary because of the compile time enalbed that would happen if you 
+// declare a the varaible that you're setting to before you call the function.
 create_section_logger :: ($enabled: bool = true) -> Section_Logger(enabled) #expand {
     logger: Section_Logger(enabled);
     logger.depth = 0;
@@ -32,6 +108,8 @@ create_section_logger :: ($enabled: bool = true) -> Section_Logger(enabled) #exp
     return logger;
 }
 
+// not sure about this because the filname has to become a constant thing...
+// in my mind this should be a function called init_file_logging or something and takes in an existing logger.
 create_section_logger_to_file :: ($enabled: bool = true, filename: string) -> Section_Logger(enabled), bool #expand {
     logger: Section_Logger(enabled);
     logger.depth = 0;
