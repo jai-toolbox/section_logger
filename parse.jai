@@ -2,7 +2,10 @@
 #import "File";
 #import "String";
 
+// we create these things by parsing the logs
+
 Log_Entry :: struct {
+
     kind: enum u8 {
         MESSAGE;
         SECTION;
@@ -28,6 +31,44 @@ Avg_Tree_Node :: struct {
     total_duration_us: s64;
     sample_count: int;
     children: [..] *Avg_Tree_Node;
+}
+
+
+format_duration :: (us: s64) -> string {
+    if us < 1000 return tprint("% µs", us);
+    if us < 1_000_000 {
+        ms := us / 1000;
+        frac := (us % 1000) / 10;
+        return tprint("%.% ms", ms, frac);
+    }
+    s := us / 1_000_000;
+    frac := (us % 1_000_000) / 10_000;
+    return tprint("%.% s", s, frac);
+}
+
+log_entry_to_string :: (entry: *Log_Entry) -> string {
+    builder: String_Builder;
+    log_entries_to_string_rec(.[entry], *builder, 0);
+    return builder_to_string(*builder);
+}
+
+log_entries_to_string :: (entries: [..] *Log_Entry) -> string {
+    builder: String_Builder;
+    log_entries_to_string_rec(entries, *builder, 0);
+    return builder_to_string(*builder);
+}
+
+log_entries_to_string_rec :: (entries: [] *Log_Entry, builder: *String_Builder, depth: int) {
+    for entries {
+        for 0..depth-1 print_to_builder(builder, "| ");
+
+        if it.kind == .MESSAGE {
+            print_to_builder(builder, "%\n", it.message);
+        } else {
+            print_to_builder(builder, "% [%]\n", it.section_name, format_duration(it.duration_us));
+            log_entries_to_string_rec(it.children, builder, depth + 1);
+        }
+    }
 }
 
 #scope_file
@@ -210,12 +251,27 @@ _find_sections_recursive :: (entries: [] *Log_Entry, name: string, result: *[..]
 
 #scope_export
 
+parse_section_log_from_file :: (path: string) -> Parse_Result {
+    result: Parse_Result;
+
+    content, ok := read_entire_file(path);
+    if !ok {
+        result.success = false;
+        result.error_message = sprint("Failed to read file: '%'", path);
+        return result;
+    }
+    defer free(content);
+
+    return parse_section_log(content);
+}
+
 parse_section_log :: (input: string) -> Parse_Result {
     result: Parse_Result;
 
     Section_Frame :: struct {
         entry: *Log_Entry;
     };
+
     stack: [..] Section_Frame;
     defer array_free(stack);
 
@@ -231,6 +287,8 @@ parse_section_log :: (input: string) -> Parse_Result {
 
         if parsed.kind == {
             case .SECTION_START;
+                // then create a new log entry section and add to stack.
+
                 entry := New(Log_Entry);
                 entry.kind = .SECTION;
                 entry.section_name = copy_string(parsed.section_name);
