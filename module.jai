@@ -220,6 +220,7 @@ log :: (logger: *Section_Logger($E), fmt: string, args: ..Any) #expand {
             append(*builder, " ");
             write_indent(*builder, logger.depth);
             append(*builder, current_line);
+            push_allocator(temp);
             emit_line(logger, builder_to_string(*builder));
         }
     }
@@ -238,6 +239,7 @@ start_section :: (logger: *Section_Logger($E), fmt: string, args: ..Any) #expand
         append(*builder, "=== ");
         append(*builder, section_name);
         append(*builder, " === {");
+        push_allocator(temp);
         emit_line(logger, builder_to_string(*builder));
 
         logger.depth += 1;
@@ -260,6 +262,7 @@ end_section :: (logger: *Section_Logger($E), fmt: string, args: ..Any) #expand {
         append(*builder, "=== ");
         append(*builder, section_name);
         append(*builder, " === }");
+        push_allocator(temp);
         emit_line(logger, builder_to_string(*builder));
     }
 }
