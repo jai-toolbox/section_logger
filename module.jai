@@ -17,6 +17,8 @@ By adhering to section logging, parsing becomes easy and you can also asses the 
 #import "Basic";
 #import "File";
 
+#import "tbx/time";
+
 #load "parse.jai";
 
 
@@ -152,22 +154,6 @@ destroy_section_logger :: (logger: *Section_Logger($E)) #expand {
 }
 
 #scope_file
-
-get_timestamp :: () -> string {
-    now := current_time_consensus();
-    cal := to_calendar(now, .LOCAL);
-
-    total_us, success := to_microseconds(now);
-    microseconds := total_us % 1_000_000;
-    if microseconds < 0  microseconds += 1_000_000;
-
-    return tprint("[%:%:%.%]",
-        formatInt(cal.hour,   minimum_digits=2),
-        formatInt(cal.minute, minimum_digits=2),
-        formatInt(cal.second, minimum_digits=2),
-        formatInt(microseconds, minimum_digits=6)
-    );
-}
 
 write_indent :: (builder: *String_Builder, depth: int) {
     for 0..depth-1 {
